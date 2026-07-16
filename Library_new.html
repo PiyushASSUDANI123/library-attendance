@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Attendance System</title>
+    <!-- Tailwind CSS CDN (Now Local) -->
+    <script src="tailwindcss.js"></script>
+    <!-- jsPDF for PDF Export (Local) -->
+    <script src="jspdf.umd.min.js"></script>
+    <!-- jsPDF-AutoTable plugin for tables in PDF (Local) -->
+    <script src="jspdf.plugin.autotable.min.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for aesthetics */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #a8a8a8;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #888;
+        }
+        /* Style for file input button */
+        input[type="file"]::file-selector-button {
+            font-weight: 600;
+            color: white;
+            background-color: #5a67d8; /* indigo-600 */
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        input[type="file"]::file-selector-button:hover {
+            background-color: #4c51bf; /* indigo-700 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen antialiased flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white shadow-md">
+        <!-- Updated Nav for better responsiveness with school name -->
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center py-3 sm:h-16">
+            <div class="text-center sm:text-left">
+                <h1 class="text-2xl font-bold text-blue-600">Library Attendance System</h1>
+                <!-- Updated School Name -->
+                <p class="text-sm font-medium text-red-500">Delhi Public School Balotra</p>
+            </div>
+            <div class="flex gap-4 mt-2 sm:mt-0">
+                <button id="admin-login-btn" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors">
+                    Librarian Login
+                </button>
+                <button id="student-view-btn" class="hidden text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors">
+                    Student View
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto p-4 sm:p-6 lg:p-8 flex-grow">
+
+        <!-- Student View -->
+        <div id="student-view" class="max-w-2xl mx-auto bg-white p-8 rounded-lg shadow-lg transition-all duration-300">
+            <h2 class="text-3xl font-bold text-center text-gray-800 mb-2">Today's Attendance</h2>
+            <p id="today-date" class="text-center text-lg text-gray-600 mb-8"></p>
+            
+            <!-- Class and Section Selector -->
+            <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                <div class="flex-1">
+                    <label for="class-select-student-view" class="block text-sm font-medium text-gray-700">Class</label>
+                    <select id="class-select-student-view" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Class</option>
+                    </select>
+                </div>
+                <div class="flex-1">
+                    <label for="section-select-student-view" class="block text-sm font-medium text-gray-700">Section</label>
+                    <select id="section-select-student-view" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Section</option>
+                    </select>
+                </div>
+                <button id="load-attendance-btn" class="sm:self-end bg-blue-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-blue-700 transition-all duration-200">
+                    Load Students
+                </button>
+            </div>
+
+            <p id="student-view-placeholder" class="text-gray-500 text-center py-4">Please select a class and section to view students.</p>
+            <ul id="student-attendance-list" class="space-y-3 hidden">
+                <!-- Student attendance items will be dynamically inserted here -->
+            </ul>
+        </div>
+
+        <!-- Admin View -->
+        <div id="admin-view" class="hidden transition-all duration-300">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">Librarian Dashboard</h2>
+            
+            <!-- Student Management -->
+            <div class="bg-white p-6 rounded-lg shadow-lg mb-8">
+                <h3 class="text-xl font-semibold text-gray-700 mb-4">Student Management</h3>
+                
+                <!-- Add Single Student -->
+                <form id="add-student-form" class="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
+                    <input type="text" id="student-name-input" placeholder="Student Name" class="sm:col-span-2 px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <input type="text" id="student-class-input" placeholder="Class (e.g., 11)" class="px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <input type="text" id="student-section-input" placeholder="Section (e.g., A)" class="px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <button type="submit" class="bg-green-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-green-700 transition-all duration-200">
+                        Add Student
+                    </button>
+                </form>
+
+                <!-- Bulk Add via CSV -->
+                <div class="border-t pt-6 mt-6">
+                    <h4 class="text-lg font-medium text-gray-600 mb-2">Bulk Add Students</h4>
+                    <p class="text-sm text-gray-500 mb-3">Upload a CSV file with headers: <strong>Name, Class, Section</strong></p>
+                    <form id="upload-csv-form" class="flex flex-col sm:flex-row gap-4">
+                        <input type="file" id="csv-file-input" accept=".csv" class="flex-grow text-sm text-gray-700 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none" required>
+                        <button type="submit" id="upload-csv-btn" class="bg-indigo-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-indigo-700 transition-all duration-200">
+                            Upload CSV
+                        </button>
+                    </form>
+                </div>
+                
+                <div id="student-list-container" class="max-h-60 overflow-y-auto pr-2 mt-6">
+                    <h4 class="text-lg font-medium text-gray-600 mb-2">Registered Students:</h4>
+                    <ul id="student-list" class="space-y-2">
+                        <li class="text-gray-500">No students added yet.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Attendance Report -->
+            <div class="bg-white p-6 rounded-lg shadow-lg">
+                <h3 class="text-xl font-semibold text-gray-700 mb-4">Attendance Report</h3>
+                
+                <!-- Date and Class Selectors -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6 items-end">
+                    <div>
+                        <label for="month-select" class="block text-sm font-medium text-gray-700">Month</label>
+                        <select id="month-select" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <!-- Months will be dynamically inserted here -->
+                        </select>
+                    </div>
+                    <div>
+                        <label for="year-select" class="block text-sm font-medium text-gray-700">Year</label>
+                        <select id="year-select" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <!-- Years will be dynamically inserted here -->
+                        </select>
+                    </div>
+                    <div>
+                        <label for="class-select-report" class="block text-sm font-medium text-gray-700">Class</label>
+                        <select id="class-select-report" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="All">All Classes</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="section-select-report" class="block text-sm font-medium text-gray-700">Section</label>
+                        <select id="section-select-report" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="All">All Sections</option>
+                        </select>
+                    </div>
+                    <button id="generate-report-btn" class="bg-blue-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-blue-700 transition-all duration-200">
+                        Generate Report
+                    </button>
+                </div>
+
+                <!-- Report Table -->
+                <div id="report-container" class="overflow-x-auto">
+                    <p id="report-placeholder" class="text-gray-500 text-center py-4">Select filters and click "Generate Report".</p>
+                    <table id="attendance-table" class="hidden min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50" id="table-head">
+                            <!-- Header row will be dynamically inserted -->
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="table-body">
+                            <!-- Body rows will be dynamically inserted -->
+                        </tbody>
+                        <tfoot class="bg-gray-100 font-semibold" id="table-foot">
+                            <!-- Footer row will be dynamically inserted -->
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Export Buttons -->
+                <div id="export-buttons" class="hidden flex flex-col sm:flex-row gap-4 mt-6">
+                    <button id="export-csv-btn" class="bg-teal-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-teal-700 transition-all duration-200">
+                        Export as CSV (Excel)
+                    </button>
+                    <button id="export-pdf-btn" class="bg-red-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-red-700 transition-all duration-200">
+                        Export as PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Academic Year Actions -->
+            <div class="bg-white p-6 rounded-lg shadow-lg mt-8 border-t-4 border-yellow-500">
+                <h3 class="text-xl font-semibold text-yellow-700 mb-4">Academic Year Actions</h3>
+                <p class="text-gray-600 mb-4">Promote all students to the next class (e.g., 11 becomes 12). Students in Class 12 will be permanently removed from the active list.</p>
+                <button id="promote-students-btn" class="bg-yellow-600 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-yellow-700 transition-all duration-200">
+                    Promote All Students
+                </button>
+            </div>
+
+            <!-- Danger Zone -->
+            <div class="bg-white p-6 rounded-lg shadow-lg mt-8 border-t-4 border-red-500">
+                <h3 class="text-xl font-semibold text-red-700 mb-4">Danger Zone</h3>
+                <p class="text-gray-600 mb-4">This action cannot be undone. This will permanently delete all student and attendance records.</p>
+                <button id="clear-all-data-btn" class="bg-red-700 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-red-800 transition-all duration-200">
+                    Clear All Data
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-gray-300 py-8 mt-12">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-center sm:text-left">
+                <div>
+                    <h4 class="font-bold text-lg text-white mb-2">Developed By</h4>
+                    <p class="text-gray-400">Piyush Assudani</p>
+                    <p class="text-gray-400">Class 11, Science Student</p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-lg text-white mb-2">About This Project</h4>
+                    <p class="text-gray-400">
+                        This is a simple, client-side Library Attendance System
+                        to demonstrate web development skills using HTML,
+                        Tailwind CSS, and JavaScript.
+                    </p>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-6 pt-6 text-center text-sm text-gray-500">
+                <p id="footer-year"></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Admin Login Modal -->
+    <div id="admin-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white p-8 rounded-lg shadow-2xl max-w-sm w-full">
+            <h3 class="text-2xl font-bold text-gray-800 mb-4">Admin Login</h3>
+            <p class="text-gray-600 mb-4">Enter the password to access the librarian dashboard.</p>
+            <form id="admin-login-form">
+                <label for="password-input" class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                <input type="password" id="password-input" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                <p id="password-error" class="text-red-500 text-sm mt-1 hidden">Incorrect password. Try again.</p>
+                <!-- Default password is "admin123" -->
+                <div class="flex gap-4 mt-6">
+                    <button type="button" id="cancel-login-btn" class="w-1/2 bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-all duration-200">
+                        Cancel
+                    </button>
+                    <button type="submit" class="w-1/2 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-all duration-200">
+                        Login
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Student Modal -->
+    <div id="edit-student-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white p-8 rounded-lg shadow-2xl max-w-md w-full">
+            <h3 class="text-2xl font-bold text-gray-800 mb-4">Edit Student</h3>
+            <p class="text-gray-600 mb-4">Update the student's details below.</p>
+            <form id="edit-student-form" class="space-y-4">
+                <div>
+                    <label for="edit-student-name" class="block text-sm font-medium text-gray-700">Name</label>
+                    <input type="text" id="edit-student-name" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-student-class" class="block text-sm font-medium text-gray-700">Class</label>
+                        <input type="text" id="edit-student-class" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div>
+                        <label for="edit-student-section" class="block text-sm font-medium text-gray-700">Section</label>
+                        <input type="text" id="edit-student-section" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                </div>
+                
+                <div class="flex gap-4 mt-6">
+                    <button type="button" id="cancel-edit-btn" class="w-1/2 bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-all duration-200">
+                        Cancel
+                    </button>
+                    <button type="submit" class="w-1/2 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-all duration-200">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white p-8 rounded-lg shadow-2xl max-w-sm w-full">
+            <h3 id="confirm-title" class="text-2xl font-bold text-red-700 mb-4">Are you sure?</h3>
+            <p id="confirm-message" class="text-gray-600 mb-6">This action cannot be undone.</p>
+            <div class="flex gap-4">
+                <button id="confirm-cancel-btn" class="w-1/2 bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-all duration-200">
+                    Cancel
+                </button>
+                <button id="confirm-action-btn" class="w-1/2 bg-red-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-red-700 transition-all duration-200">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-10 right-10 bg-gray-900 text-white py-3 px-6 rounded-lg shadow-lg transition-all duration-300 transform translate-x-full opacity-0 z-50">
+        <span id="toast-message"></span>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- CONSTANTS & STATE ---
+            const ADMIN_PASSWORD = "admin123"; // Simple hardcoded password
+            const DB_STUDENTS = 'library_students_v2'; 
+            const DB_ATTENDANCE = 'library_attendance_v2'; 
+            
+            let students = JSON.parse(localStorage.getItem(DB_STUDENTS)) || [];
+            let attendance = JSON.parse(localStorage.getItem(DB_ATTENDANCE)) || [];
+            
+            // Track editing student
+            let currentEditingStudentId = null;
+
+            // --- DOM ELEMENTS ---
+            const studentView = document.getElementById('student-view');
+            const adminView = document.getElementById('admin-view');
+            const adminLoginBtn = document.getElementById('admin-login-btn');
+            const studentViewBtn = document.getElementById('student-view-btn');
+            
+            const adminModal = document.getElementById('admin-modal');
+            const adminLoginForm = document.getElementById('admin-login-form');
+            const passwordInput = document.getElementById('password-input');
+            const passwordError = document.getElementById('password-error');
+            const cancelLoginBtn = document.getElementById('cancel-login-btn');
+            
+            // Student View Elements
+            const studentAttendanceList = document.getElementById('student-attendance-list');
+            const todayDateEl = document.getElementById('today-date');
+            const classSelectStudentView = document.getElementById('class-select-student-view');
+            const sectionSelectStudentView = document.getElementById('section-select-student-view');
+            const loadAttendanceBtn = document.getElementById('load-attendance-btn');
+            const studentViewPlaceholder = document.getElementById('student-view-placeholder');
+
+            // Admin View Elements
+            const addStudentForm = document.getElementById('add-student-form');
+            const studentNameInput = document.getElementById('student-name-input');
+            const studentClassInput = document.getElementById('student-class-input');
+            const studentSectionInput = document.getElementById('student-section-input');
+            const studentList = document.getElementById('student-list');
+            const uploadCsvForm = document.getElementById('upload-csv-form');
+            const uploadCsvBtn = document.getElementById('upload-csv-btn');
+            const csvFileInput = document.getElementById('csv-file-input');
+
+            const monthSelect = document.getElementById('month-select');
+            const yearSelect = document.getElementById('year-select');
+            const classSelectReport = document.getElementById('class-select-report');
+            const sectionSelectReport = document.getElementById('section-select-report');
+            const generateReportBtn = document.getElementById('generate-report-btn');
+            const reportContainer = document.getElementById('report-container');
+            const reportPlaceholder = document.getElementById('report-placeholder');
+            const attendanceTable = document.getElementById('attendance-table');
+            const tableHead = document.getElementById('table-head');
+            const tableBody = document.getElementById('table-body');
+            const tableFoot = document.getElementById('table-foot');
+            const exportButtons = document.getElementById('export-buttons');
+            const exportCsvBtn = document.getElementById('export-csv-btn');
+            const exportPdfBtn = document.getElementById('export-pdf-btn');
+            
+            const promoteStudentsBtn = document.getElementById('promote-students-btn');
+            const clearAllDataBtn = document.getElementById('clear-all-data-btn');
+            
+            const confirmModal = document.getElementById('confirm-modal');
+            const confirmTitle = document.getElementById('confirm-title');
+            const confirmMessage = document.getElementById('confirm-message');
+            const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+            const confirmActionBtn = document.getElementById('confirm-action-btn');
+            
+            // Edit Modal Elements
+            const editStudentModal = document.getElementById('edit-student-modal');
+            const editStudentForm = document.getElementById('edit-student-form');
+            const editStudentName = document.getElementById('edit-student-name');
+            const editStudentClass = document.getElementById('edit-student-class');
+            const editStudentSection = document.getElementById('edit-student-section');
+            const cancelEditBtn = document.getElementById('cancel-edit-btn');
+            
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            const footerYear = document.getElementById('footer-year');
+
+            // --- UTILITY FUNCTIONS ---
+
+            const showToast = (message, isError = false) => {
+                toastMessage.textContent = message;
+                toast.classList.toggle('bg-red-600', isError);
+                toast.classList.toggle('bg-gray-900', !isError);
+                toast.classList.remove('translate-x-full', 'opacity-0');
+                
+                setTimeout(() => {
+                    toast.classList.add('translate-x-full', 'opacity-0');
+                }, 3000);
+            };
+
+            const showConfirmModal = (title, message, onConfirm, actionText = 'Confirm', actionStyle = 'bg-red-600') => {
+                confirmTitle.textContent = title;
+                confirmMessage.textContent = message;
+                confirmModal.classList.remove('hidden');
+                
+                // Clone and replace button to remove old event listeners
+                const newConfirmBtn = confirmActionBtn.cloneNode(true);
+                newConfirmBtn.textContent = actionText;
+                
+                // Reset styling and apply requested style
+                newConfirmBtn.className = `w-1/2 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200 ${actionStyle}`;
+                
+                confirmActionBtn.parentNode.replaceChild(newConfirmBtn, confirmActionBtn);
+                
+                newConfirmBtn.addEventListener('click', () => {
+                    onConfirm();
+                    confirmModal.classList.add('hidden');
+                });
+
+                confirmCancelBtn.onclick = () => {
+                    confirmModal.classList.add('hidden');
+                };
+            };
+
+            const getTodayDate = () => {
+                return new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+            };
+
+            // --- DATABASE (LOCALSTORAGE) FUNCTIONS ---
+
+            const saveStudents = () => {
+                localStorage.setItem(DB_STUDENTS, JSON.stringify(students));
+                renderStudentList();
+                populateClassSectionFilters(); // Re-populate filters
+            };
+
+            const saveAttendance = () => {
+                localStorage.setItem(DB_ATTENDANCE, JSON.stringify(attendance));
+            };
+
+            // --- VIEW TOGGLING ---
+
+            const showStudentView = () => {
+                adminView.classList.add('hidden');
+                studentView.classList.remove('hidden');
+                adminLoginBtn.classList.remove('hidden');
+                studentViewBtn.classList.add('hidden');
+                passwordError.classList.add('hidden');
+                passwordInput.value = '';
+                // Don't render list immediately, wait for user to select class
+                studentAttendanceList.classList.add('hidden');
+                studentViewPlaceholder.classList.remove('hidden');
+                studentViewPlaceholder.textContent = 'Please select a class and section to view students.';
+            };
+            
+            const showAdminView = () => {
+                studentView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                adminLoginBtn.classList.add('hidden');
+                studentViewBtn.classList.remove('hidden');
+                adminModal.classList.add('hidden');
+                renderStudentList();
+                populateDateSelectors();
+                // Filters are populated by saveStudents, but call again just in case
+                populateClassSectionFilters();
+            };
+
+            // --- STUDENT VIEW LOGIC ---
+
+            const populateClassSectionFilters = () => {
+                const uniqueClasses = [...new Set(students.map(s => s.class))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                const uniqueSections = [...new Set(students.map(s => s.section))].sort();
+
+                // Clear existing options (except placeholder)
+                classSelectStudentView.innerHTML = '<option value="">Select Class</option>';
+                sectionSelectStudentView.innerHTML = '<option value="">Select Section</option>';
+                classSelectReport.innerHTML = '<option value="All">All Classes</option>';
+                sectionSelectReport.innerHTML = '<option value="All">All Sections</option>';
+
+                uniqueClasses.forEach(c => {
+                    classSelectStudentView.innerHTML += `<option value="${c}">${c}</option>`;
+                    classSelectReport.innerHTML += `<option value="${c}">${c}</option>`;
+                });
+
+                uniqueSections.forEach(s => {
+                    sectionSelectStudentView.innerHTML += `<option value="${s}">${s}</option>`;
+                    sectionSelectReport.innerHTML += `<option value="${s}">${s}</option>`;
+                });
+            };
+
+            const handleLoadAttendance = () => {
+                const selectedClass = classSelectStudentView.value;
+                const selectedSection = sectionSelectStudentView.value;
+
+                if (!selectedClass || !selectedSection) {
+                    showToast('Please select both class and section.', true);
+                    return;
+                }
+
+                const filteredStudents = students.filter(s => s.class === selectedClass && s.section === selectedSection);
+                
+                if (filteredStudents.length === 0) {
+                    studentViewPlaceholder.textContent = 'No students found for this class and section.';
+                    studentViewPlaceholder.classList.remove('hidden');
+                    studentAttendanceList.classList.add('hidden');
+                    return;
+                }
+
+                studentViewPlaceholder.classList.add('hidden');
+                studentAttendanceList.classList.remove('hidden');
+                studentAttendanceList.innerHTML = ''; // Clear existing list
+
+                const today = getTodayDate();
+                
+                filteredStudents.sort((a, b) => a.name.localeCompare(b.name)); // Sort by name
+
+                filteredStudents.forEach(student => {
+                    const todayRecord = attendance.find(a => a.studentId === student.id && a.date === today);
+                    
+                    const li = document.createElement('li');
+                    li.className = 'flex flex-col sm:flex-row justify-between items-center bg-gray-50 p-4 rounded-lg shadow-sm gap-3';
+                    
+                    li.innerHTML = `
+                        <span class="font-medium text-gray-800 text-lg">${student.name} (${student.class}-${student.section})</span>
+                        <div class="flex gap-3">
+                            <button 
+                                data-id="${student.id}" 
+                                data-status="P" 
+                                class="present-btn w-24 px-4 py-2 rounded-lg font-semibold text-sm text-green-700 bg-green-100 hover:bg-green-200 transition-colors ${todayRecord && todayRecord.status === 'P' ? '!bg-green-600 !text-white' : ''}"
+                                ${todayRecord ? 'disabled' : ''}
+                            >
+                                Present
+                            </button>
+                            <button 
+                                data-id="${student.id}" 
+                                data-status="A" 
+                                class="absent-btn w-24 px-4 py-2 rounded-lg font-semibold text-sm text-red-700 bg-red-100 hover:bg-red-200 transition-colors ${todayRecord && todayRecord.status === 'A' ? '!bg-red-600 !text-white' : ''}"
+                                ${todayRecord ? 'disabled' : ''}
+                            >
+                                Absent
+                            </button>
+                        </div>
+                    `;
+                    studentAttendanceList.appendChild(li);
+                });
+            };
+
+            const handleMarkAttendanceClick = (e) => {
+                const target = e.target.closest('.present-btn, .absent-btn');
+                
+                if (!target || target.disabled) return; // Clicked on gap or disabled button
+
+                const studentId = target.dataset.id; // This is the unique UUID
+                const status = target.dataset.status;
+                const today = getTodayDate();
+
+                const alreadyMarked = attendance.find(a => a.studentId === studentId && a.date === today);
+                if (alreadyMarked) {
+                    showToast('Attendance already marked for today.', true);
+                    return;
+                }
+
+                // Add new attendance record
+                attendance.push({ studentId, date: today, status });
+                saveAttendance();
+
+                const student = students.find(s => s.id === studentId);
+                showToast(`${status === 'P' ? 'Present' : 'Absent'} marked for ${student.name}!`);
+
+                // Update UI for this specific row
+                const row = target.closest('li');
+                const presentBtn = row.querySelector('.present-btn');
+                const absentBtn = row.querySelector('.absent-btn');
+
+                presentBtn.disabled = true;
+                absentBtn.disabled = true;
+
+                if (status === 'P') {
+                    presentBtn.classList.add('!bg-green-600', '!text-white');
+                    presentBtn.classList.remove('bg-green-100', 'text-green-700');
+                    absentBtn.classList.remove('!bg-red-600', '!text-white', 'bg-red-100', 'text-red-700');
+                } else {
+                    absentBtn.classList.add('!bg-red-600', '!text-white');
+                    absentBtn.classList.remove('bg-red-100', 'text-red-700');
+                    presentBtn.classList.remove('!bg-green-600', '!text-white', 'bg-green-100', 'text-green-700');
+                }
+            };
+
+
+            // --- ADMIN VIEW LOGIC ---
+
+            const handleAdminLogin = (e) => {
+                e.preventDefault();
+                if (passwordInput.value === ADMIN_PASSWORD) {
+                    showAdminView();
+                } else {
+                    passwordError.classList.remove('hidden');
+                }
+            };
+
+            const renderStudentList = () => {
+                if (students.length === 0) {
+                    studentList.innerHTML = '<li class="text-gray-500">No students added yet.</li>';
+                    return;
+                }
+                
+                studentList.innerHTML = '';
+                // Sort students by class, then section, then name
+                const sortedStudents = [...students].sort((a, b) => {
+                    if (a.class !== b.class) return a.class.localeCompare(b.class, undefined, { numeric: true });
+                    if (a.section !== b.section) return a.section.localeCompare(b.section);
+                    return a.name.localeCompare(b.name);
+                });
+
+                sortedStudents.forEach(student => {
+                    const li = document.createElement('li');
+                    li.className = 'flex justify-between items-center bg-gray-50 p-3 rounded-lg shadow-sm';
+                    li.innerHTML = `
+                        <div>
+                            <span class="font-medium text-gray-800">${student.name}</span>
+                            <span class="text-sm text-gray-500 ml-2">(Class: ${student.class}, Sec: ${student.section})</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button data-id="${student.id}" class="edit-student-btn text-blue-600 hover:text-blue-800 font-semibold text-sm px-2">
+                                Edit
+                            </button>
+                            <button data-id="${student.id}" class="delete-student-btn text-red-500 hover:text-red-700 font-semibold text-sm px-2">
+                                Delete
+                            </button>
+                        </div>
+                    `;
+                    studentList.appendChild(li);
+                });
+                
+                // Add event listeners to delete buttons
+                document.querySelectorAll('.delete-student-btn').forEach(btn => {
+                    btn.addEventListener('click', handleDeleteStudent);
+                });
+
+                // Add event listeners to edit buttons
+                document.querySelectorAll('.edit-student-btn').forEach(btn => {
+                    btn.addEventListener('click', handleEditClick);
+                });
+            };
+
+            const handleAddStudent = (e) => {
+                e.preventDefault();
+                const name = studentNameInput.value.trim();
+                const studentClass = studentClassInput.value.trim();
+                const section = studentSectionInput.value.trim();
+                
+                if (!name || !studentClass || !section) {
+                    showToast('Please enter name, class, and section.', true);
+                    return;
+                }
+                
+                // Check for duplicates
+                const isDuplicate = students.find(s => 
+                    s.name.toLowerCase() === name.toLowerCase() &&
+                    s.class === studentClass &&
+                    s.section.toLowerCase() === section.toLowerCase()
+                );
+                
+                if (isDuplicate) {
+                    showToast('This student already exists.', true);
+                    return;
+                }
+                
+                const newStudent = {
+                    id: crypto.randomUUID(), // Internal unique ID
+                    name,
+                    class: studentClass,
+                    section
+                };
+
+                students.push(newStudent);
+                saveStudents();
+                showToast('Student added successfully!');
+                addStudentForm.reset();
+            };
+
+            // --- EDIT STUDENT LOGIC ---
+            const handleEditClick = (e) => {
+                const studentId = e.target.dataset.id;
+                const student = students.find(s => s.id === studentId);
+                
+                if (student) {
+                    currentEditingStudentId = studentId;
+                    editStudentName.value = student.name;
+                    editStudentClass.value = student.class;
+                    editStudentSection.value = student.section;
+                    editStudentModal.classList.remove('hidden');
+                }
+            };
+
+            const handleSaveEdit = (e) => {
+                e.preventDefault();
+                
+                if (!currentEditingStudentId) return;
+
+                const newName = editStudentName.value.trim();
+                const newClass = editStudentClass.value.trim();
+                const newSection = editStudentSection.value.trim();
+
+                if (!newName || !newClass || !newSection) {
+                    showToast('All fields are required.', true);
+                    return;
+                }
+
+                // Check for duplicates (excluding current student)
+                const isDuplicate = students.find(s => 
+                    s.id !== currentEditingStudentId &&
+                    s.name.toLowerCase() === newName.toLowerCase() &&
+                    s.class === newClass &&
+                    s.section.toLowerCase() === newSection.toLowerCase()
+                );
+
+                if (isDuplicate) {
+                    showToast('Another student with these details already exists.', true);
+                    return;
+                }
+
+                // Update student data
+                const studentIndex = students.findIndex(s => s.id === currentEditingStudentId);
+                if (studentIndex !== -1) {
+                    students[studentIndex].name = newName;
+                    students[studentIndex].class = newClass;
+                    students[studentIndex].section = newSection;
+                    
+                    saveStudents();
+                    showToast('Student updated successfully!');
+                    editStudentModal.classList.add('hidden');
+                    currentEditingStudentId = null;
+                }
+            };
+
+            const handleCSVUpload = (e) => {
+                e.preventDefault();
+                const file = csvFileInput.files[0];
+                if (!file) {
+                    showToast('Please select a file to upload.', true);
+                    return;
+                }
+
+                // 1. Visual Feedback: Change button text
+                const originalBtnText = uploadCsvBtn.innerText;
+                uploadCsvBtn.innerText = 'Processing...';
+                uploadCsvBtn.disabled = true;
+                uploadCsvBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        let text = event.target.result;
+                        
+                        // Check if it's likely a renamed .xlsx file
+                        if (text.startsWith('PK')) {
+                            throw new Error('Invalid file. It looks like an .xlsx file. Please save as CSV in Excel.');
+                        }
+
+                        // Remove BOM
+                        if (text.charCodeAt(0) === 0xFEFF) {
+                            text = text.slice(1);
+                        }
+                        
+                        // Robust line splitting (handles \r, \n, and \r\n)
+                        const lines = text.split(/\r\n|\n|\r/).filter(line => line.trim() !== ''); 
+
+                        if (lines.length <= 1) {
+                            throw new Error('CSV file is empty or has no data rows.');
+                        }
+
+                        const headerLine = lines[0].toLowerCase();
+                        const headers = headerLine.split(',').map(h => h.trim().replace(/"/g, '').replace(/^\ufeff/, ''));
+
+                        const nameIndex = headers.indexOf('name');
+                        const classIndex = headers.indexOf('class');
+                        const sectionIndex = headers.indexOf('section');
+
+                        if (nameIndex === -1 || classIndex === -1 || sectionIndex === -1) {
+                            throw new Error('CSV headers must include "Name", "Class", and "Section".');
+                        }
+
+                        let addedCount = 0;
+                        let duplicateCount = 0;
+
+                        // Process rows
+                        for (let i = 1; i < lines.length; i++) {
+                            const currentLine = lines[i];
+                            
+                            // Performance Fix: Skip empty comma lines
+                            if (currentLine.replace(/,/g, '').trim() === '') {
+                                continue;
+                            }
+
+                            const values = currentLine.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(v => v.trim().replace(/"/g, ''));
+                            
+                            const name = values[nameIndex];
+                            const studentClass = values[classIndex];
+                            const section = values[sectionIndex];
+
+                            if (!name || !studentClass || !section) continue;
+
+                            const isDuplicate = students.find(s => 
+                                s.name.toLowerCase() === name.toLowerCase() &&
+                                s.class === studentClass &&
+                                s.section.toLowerCase() === section.toLowerCase()
+                            );
+
+                            if (isDuplicate) {
+                                duplicateCount++;
+                            } else {
+                                students.push({
+                                    id: crypto.randomUUID(),
+                                    name,
+                                    class: studentClass,
+                                    section
+                                });
+                                addedCount++;
+                            }
+                        }
+
+                        if (addedCount > 0) {
+                            saveStudents();
+                            showToast(`Success! ${addedCount} students added. (${duplicateCount} duplicates ignored)`);
+                        } else {
+                            showToast('No new students found in file.', true);
+                        }
+                        
+                        uploadCsvForm.reset(); 
+
+                    } catch (err) {
+                        console.error(err);
+                        showToast(err.message || 'Error processing file.', true);
+                    } finally {
+                        // Reset Button
+                        uploadCsvBtn.innerText = originalBtnText;
+                        uploadCsvBtn.disabled = false;
+                        uploadCsvBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    }
+                };
+
+                reader.onerror = () => {
+                    console.error("FileReader Error:", reader.error);
+                    showToast('Error reading file.', true);
+                    uploadCsvBtn.innerText = originalBtnText;
+                    uploadCsvBtn.disabled = false;
+                    uploadCsvBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                };
+
+                // Small timeout to allow UI to update to "Processing..." before blocking main thread
+                setTimeout(() => {
+                    reader.readAsText(file);
+                }, 50);
+            };
+
+            const handleDeleteStudent = (e) => {
+                const studentId = e.target.dataset.id; // This is the UUID
+                const student = students.find(s => s.id === studentId);
+                
+                showConfirmModal(
+                    'Delete Student?',
+                    `Are you sure you want to delete ${student.name} (Class: ${student.class}, Sec: ${student.section})? All their attendance data will also be deleted.`,
+                    () => {
+                        students = students.filter(s => s.id !== studentId);
+                        attendance = attendance.filter(a => a.studentId !== studentId);
+                        saveStudents();
+                        saveAttendance();
+                        showToast('Student deleted successfully.');
+                    },
+                    'Delete',
+                    'bg-red-600 hover:bg-red-700'
+                );
+            };
+
+            const handlePromoteStudents = () => {
+                showConfirmModal(
+                    'Promote All Students?',
+                    'This will promote all students to their next class (e.g., 11 to 12). Anyone in Class 12 will be permanently removed from the active student list.',
+                    () => {
+                        let studentsToKeep = [];
+                        let promotedCount = 0;
+                        let removedCount = 0;
+
+                        students.forEach(student => {
+                            const classNum = parseInt(student.class);
+                            
+                            // If it's a numeric class
+                            if (!isNaN(classNum)) {
+                                if (classNum >= 12) {
+                                    removedCount++;
+                                    // NOTE: I am not deleting their historical attendance from the 'attendance' array as per your instruction to keep the data. 
+                                    // But be warned: Because they are no longer in the 'students' array, 
+                                    // the system cannot generate reports for them anymore since reports loop over the active 'students' list.
+                                } else {
+                                    student.class = String(classNum + 1);
+                                    studentsToKeep.push(student);
+                                    promotedCount++;
+                                }
+                            } else {
+                                // If class is non-numeric (e.g. "LKG"), just keep it as is
+                                studentsToKeep.push(student);
+                            }
+                        });
+
+                        students = studentsToKeep;
+                        saveStudents();
+                        showToast(`Promotion successful. ${promotedCount} students promoted, ${removedCount} removed from roster.`);
+                    },
+                    'Promote',
+                    'bg-yellow-600 hover:bg-yellow-700'
+                );
+            };
+
+            const populateDateSelectors = () => {
+                // Populate Months
+                monthSelect.innerHTML = '';
+                const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                months.forEach((month, index) => {
+                    const option = document.createElement('option');
+                    option.value = index; // 0-11
+                    option.textContent = month;
+                    monthSelect.appendChild(option);
+                });
+                
+                // Populate Years
+                yearSelect.innerHTML = '';
+                const currentYear = new Date().getFullYear();
+                for (let i = currentYear; i >= currentYear - 5; i--) {
+                    const option = document.createElement('option');
+                    option.value = i;
+                    option.textContent = i;
+                    yearSelect.appendChild(option);
+                }
+                
+                // Set default to current month and year
+                const today = new Date();
+                monthSelect.value = today.getMonth();
+                yearSelect.value = today.getFullYear();
+            };
+
+            const handleGenerateReport = () => {
+                const month = parseInt(monthSelect.value); // 0-11
+                const year = parseInt(yearSelect.value);
+                const selectedClass = classSelectReport.value;
+                const selectedSection = sectionSelectReport.value;
+                
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                
+                // Filter students based on selection
+                let filteredStudents = students;
+                if (selectedClass !== 'All') {
+                    filteredStudents = filteredStudents.filter(s => s.class === selectedClass);
+                }
+                if (selectedSection !== 'All') {
+                    filteredStudents = filteredStudents.filter(s => s.section === selectedSection);
+                }
+
+                // Sort students
+                filteredStudents.sort((a, b) => {
+                    if (a.class !== b.class) return a.class.localeCompare(b.class, undefined, { numeric: true });
+                    if (a.section !== b.section) return a.section.localeCompare(b.section);
+                    return a.name.localeCompare(b.name);
+                });
+                
+                const monthAttendance = attendance.filter(a => {
+                    const date = new Date(a.date);
+                    return date.getMonth() === month && date.getFullYear() === year;
+                });
+                
+                if (filteredStudents.length === 0) {
+                    reportPlaceholder.textContent = 'No students found for the selected filters.';
+                    reportPlaceholder.classList.remove('hidden');
+                    attendanceTable.classList.add('hidden');
+                    tableFoot.innerHTML = ''; // Clear footer
+                    exportButtons.classList.add('hidden');
+                    return;
+                }
+
+                reportPlaceholder.classList.add('hidden');
+                attendanceTable.classList.remove('hidden');
+                exportButtons.classList.remove('hidden');
+
+                // --- Generate Table Header ---
+                tableHead.innerHTML = '';
+                let headerRowHTML = `<tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10">Student Name</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Class</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sec</th>
+                `;
+                for (let day = 1; day <= daysInMonth; day++) {
+                    headerRowHTML += `<th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">${day}</th>`;
+                }
+                headerRowHTML += '<th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th></tr>';
+                tableHead.innerHTML = headerRowHTML;
+
+                // --- Generate Table Body ---
+                tableBody.innerHTML = '';
+                filteredStudents.forEach(student => {
+                    let totalPresent = 0;
+                    let bodyRowHTML = `
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 sticky left-0 bg-white z-10">${student.name}</td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${student.class}</td>
+                            <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${student.section}</td>
+                    `;
+                    
+                    for (let day = 1; day <= daysInMonth; day++) {
+                        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const record = monthAttendance.find(a => a.studentId === student.id && a.date === dateStr);
+                        
+                        if (record && record.status === 'P') {
+                            bodyRowHTML += '<td class="px-4 py-4 text-center text-sm text-green-600 font-semibold">P</td>';
+                            totalPresent++;
+                        } else if (record && record.status === 'A') {
+                            bodyRowHTML += '<td class="px-4 py-4 text-center text-sm text-red-600 font-semibold">A</td>';
+                        } else {
+                            bodyRowHTML += '<td class="px-4 py-4 text-center text-sm text-gray-500">-</td>';
+                        }
+                    }
+                    
+                    bodyRowHTML += `<td class="px-6 py-4 text-center text-sm text-gray-800 font-bold">${totalPresent}</td></tr>`;
+                    tableBody.innerHTML += bodyRowHTML;
+                });
+
+                // --- Generate Table Footer ---
+                let presentRowHTML = `
+                    <tr>
+                        <td class="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase sticky left-0 bg-gray-100 z-10">Total Present</td>
+                        <td class="px-4 py-3"></td>
+                        <td class="px-4 py-3"></td>
+                `;
+                let absentRowHTML = `
+                    <tr>
+                        <td class="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase sticky left-0 bg-gray-100 z-10">Total Absent</td>
+                        <td class="px-4 py-3"></td>
+                        <td class="px-4 py-3"></td>
+                `;
+                
+                let grandTotalPresent = 0;
+                let grandTotalAbsent = 0;
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    let dailyPresent = 0;
+                    let dailyAbsent = 0;
+
+                    filteredStudents.forEach(student => {
+                        const record = attendance.find(a => a.studentId === student.id && a.date === dateStr);
+                        if (record && record.status === 'P') {
+                            dailyPresent++;
+                        } else if (record && record.status === 'A') {
+                            dailyAbsent++;
+                        }
+                    });
+
+                    presentRowHTML += `<td class="px-4 py-4 text-center text-sm font-bold text-green-700">${dailyPresent}</td>`;
+                    absentRowHTML += `<td class="px-4 py-4 text-center text-sm font-bold text-red-700">${dailyAbsent}</td>`;
+                    grandTotalPresent += dailyPresent;
+                    grandTotalAbsent += dailyAbsent;
+                }
+
+                presentRowHTML += `<td class="px-6 py-4 text-center text-sm font-bold text-green-700">${grandTotalPresent}</td></tr>`;
+                absentRowHTML += `<td class="px-6 py-4 text-center text-sm font-bold text-red-700">${grandTotalAbsent}</td></tr>`;
+
+                tableFoot.innerHTML = presentRowHTML + absentRowHTML;
+            };
+            
+            const getReportData = () => {
+                const month = parseInt(monthSelect.value);
+                const year = parseInt(yearSelect.value);
+                const selectedClass = classSelectReport.value;
+                const selectedSection = sectionSelectReport.value;
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                const monthName = months[month];
+                const title = `Library Attendance Report - ${monthName} ${year}`;
+                
+                // Filter students
+                let filteredStudents = students;
+                if (selectedClass !== 'All') {
+                    filteredStudents = filteredStudents.filter(s => s.class === selectedClass);
+                }
+                if (selectedSection !== 'All') {
+                    filteredStudents = filteredStudents.filter(s => s.section === selectedSection);
+                }
+                // Sort
+                filteredStudents.sort((a, b) => {
+                    if (a.class !== b.class) return a.class.localeCompare(b.class, undefined, { numeric: true });
+                    if (a.section !== b.section) return a.section.localeCompare(b.section);
+                    return a.name.localeCompare(b.name);
+                });
+
+                const headers = ["Student Name", "Class", "Section"];
+                for (let day = 1; day <= daysInMonth; day++) {
+                    headers.push(String(day));
+                }
+                headers.push("Total");
+                
+                const body = filteredStudents.map(student => {
+                    let totalPresent = 0;
+                    const row = [student.name, student.class, student.section];
+                    
+                    for (let day = 1; day <= daysInMonth; day++) {
+                        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const record = attendance.find(a => a.studentId === student.id && a.date === dateStr);
+                        
+                        if (record && record.status === 'P') {
+                            row.push("P");
+                            totalPresent++;
+                        } else if (record && record.status === 'A') {
+                            row.push("A");
+                        } else {
+                            row.push("-"); // Use '-' for not marked
+                        }
+                    }
+                    row.push(totalPresent);
+                    return row;
+                });
+                
+                // --- Calculate Footer Data ---
+                const presentSummary = ['Total Present', '', ''];
+                const absentSummary = ['Total Absent', '', ''];
+                let grandTotalPresent = 0;
+                let grandTotalAbsent = 0;
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    let dailyPresent = 0;
+                    let dailyAbsent = 0;
+
+                    filteredStudents.forEach(student => {
+                        const record = attendance.find(a => a.studentId === student.id && a.date === dateStr);
+                        if (record && record.status === 'P') {
+                            dailyPresent++;
+                        } else if (record && record.status === 'A') {
+                            dailyAbsent++;
+                        }
+                    });
+
+                    presentSummary.push(dailyPresent);
+                    absentSummary.push(dailyAbsent);
+                    grandTotalPresent += dailyPresent;
+                    grandTotalAbsent += dailyAbsent;
+                }
+
+                presentSummary.push(grandTotalPresent);
+                absentSummary.push(grandTotalAbsent);
+                const footer = [presentSummary, absentSummary];
+                
+                return { title, headers, body, footer };
+            };
+
+            const handleExportCSV = () => {
+                const { title, headers, body, footer } = getReportData();
+                const watermark = "Made by Piyush Assudani & Hemakshi Choudhary "; // Watermark
+                
+                let csvContent = "data:text/csv;charset=utf-8,";
+                csvContent += title + "\r\n";
+                csvContent += watermark + "\r\n\r\n"; // Add watermark
+                csvContent += headers.join(",") + "\r\n";
+                
+                body.forEach(row => {
+                    // Escape commas in names if any
+                    const sanitizedRow = row.map(item => `"${String(item).replace(/"/g, '""')}"`);
+                    csvContent += sanitizedRow.join(",") + "\r\n";
+                });
+                
+                // Add Footer
+                csvContent += "\r\n"; // Blank line
+                footer.forEach(footerRow => {
+                    const sanitizedRow = footerRow.map(item => `"${String(item).replace(/"/g, '""')}"`);
+                    csvContent += sanitizedRow.join(",") + "\r\n";
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `library_attendance_${yearSelect.value}_${monthSelect.options[monthSelect.selectedIndex].text}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                showToast('CSV exported successfully!');
+            };
+
+            const handleExportPDF = () => {
+                const { jsPDF } = window.jspdf;
+                const { title, headers, body, footer } = getReportData();
+                const watermark = "Made by Piyush Assudani"; // Watermark
+                
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                });
+                
+                doc.setFontSize(18);
+                doc.text(title, 14, 20);
+                
+                doc.autoTable({
+                    head: [headers],
+                    body: body,
+                    foot: footer, // Add footer
+                    startY: 28,
+                    theme: 'grid',
+                    styles: { fontSize: 8, cellPadding: 1.5 },
+                    headStyles: { fillColor: [22, 160, 133] }, // Teal color
+                    footStyles: { fillColor: [230, 230, 230], textColor: 0, fontStyle: 'bold' }, // Style footer
+                    margin: { left: 10, right: 10 },
+                    didDrawPage: function (data) {
+                        // Add footer watermark
+                        doc.setFontSize(10);
+                        doc.setTextColor(150);
+                        doc.text(
+                            watermark,
+                            data.settings.margin.left, // Align with left margin
+                            doc.internal.pageSize.height - 10 // 10 units from bottom
+                        );
+                    }
+                });
+                
+                doc.save(`library_attendance_${yearSelect.value}_${monthSelect.options[monthSelect.selectedIndex].text}.pdf`);
+                showToast('PDF exported successfully!');
+            };
+
+            const handleClearAllData = () => {
+                showConfirmModal(
+                    'Delete All Data?',
+                    'This is permanent. All student and attendance records will be deleted.',
+                    () => {
+                        students = [];
+                        attendance = [];
+                        saveStudents(); // This will clear students and re-render lists
+                        saveAttendance();
+                        showToast('All data has been cleared.');
+                        handleGenerateReport(); // Clears the report table
+                        tableFoot.innerHTML = ''; // Clear footer
+                        // Clear student view
+                        studentAttendanceList.classList.add('hidden');
+                        studentViewPlaceholder.classList.remove('hidden');
+                        studentViewPlaceholder.textContent = 'Please select a class and section to view students.';
+                    },
+                    'Delete All',
+                    'bg-red-600 hover:bg-red-700'
+                );
+            };
+
+            // --- INITIALIZATION & EVENT LISTENERS ---
+
+            // Set footer year
+            footerYear.textContent = `© ${new Date().getFullYear()} Library Attendance System. All data is stored locally in your browser.`;
+
+            // View Toggles
+            adminLoginBtn.addEventListener('click', () => adminModal.classList.remove('hidden'));
+            cancelLoginBtn.addEventListener('click', () => adminModal.classList.add('hidden'));
+            studentViewBtn.addEventListener('click', showStudentView);
+            adminLoginForm.addEventListener('submit', handleAdminLogin);
+
+            // Student View
+            loadAttendanceBtn.addEventListener('click', handleLoadAttendance);
+            studentAttendanceList.addEventListener('click', handleMarkAttendanceClick);
+            
+            // Admin View
+            addStudentForm.addEventListener('submit', handleAddStudent);
+            uploadCsvForm.addEventListener('submit', handleCSVUpload);
+            generateReportBtn.addEventListener('click', handleGenerateReport);
+            exportCsvBtn.addEventListener('click', handleExportCSV);
+            exportPdfBtn.addEventListener('click', handleExportPDF);
+            promoteStudentsBtn.addEventListener('click', handlePromoteStudents);
+            clearAllDataBtn.addEventListener('click', handleClearAllData);
+
+            // Edit Student Events
+            editStudentForm.addEventListener('submit', handleSaveEdit);
+            cancelEditBtn.addEventListener('click', () => {
+                editStudentModal.classList.add('hidden');
+                currentEditingStudentId = null;
+            });
+
+            // Initial Setup
+            const today = new Date();
+            todayDateEl.textContent = today.toLocaleDateString(undefined, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            populateDateSelectors();
+            populateClassSectionFilters(); // Populate filters on load
+            showStudentView(); // Start on student view
+        });
+    </script>
+
+</body>
+</html>
